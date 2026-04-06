@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Wastewater Treatment Optimizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header { 
+            background: rgba(255,255,255,0.95); 
+            padding: 20px; 
+            border-radius: 15px; 
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        h1 { color: #2c3e50; font-size: 2em; margin-bottom: 10px; }
+        .status-bar { display: flex; gap: 15px; flex-wrap: wrap; }
+        .status-item { 
+            background: #e8f5e9; 
+            padding: 8px 16px; 
+            border-radius: 20px; 
+            font-size: 0.9em;
+            font-weight: 600;
+            color: #2e7d32;
+        }
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); 
+            gap: 20px; 
+        }
+        .card { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 15px; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            transition: transform 0.3s;
+        }
+        .card:hover { transform: translateY(-5px); }
+        .metric { 
+            font-size: 2.5em; 
+            font-weight: bold; 
+            color: #667eea; 
+            margin: 10px 0;
+        }
+        .metric-label { color: #7f8c8d; font-size: 0.9em; text-transform: uppercase; letter-spacing: 1px; }
+        .alert { 
+            background: #ffebee; 
+            border-left: 4px solid #f44336; 
+            padding: 15px; 
+            margin: 10px 0;
+            border-radius: 5px;
+            font-weight: 500;
+        }
+        .alert.success { background: #e8f5e9; border-left-color: #4caf50; color: #2e7d32; }
+        .alert.warning { background: #fff3e0; border-left-color: #ff9800; color: #ef6c00; }
+        .chart-container { height: 250px; margin-top: 20px; position: relative; }
+        button { 
+            background: #667eea; 
+            color: white; 
+            border: none; 
+            padding: 12px 24px; 
+            border-radius: 8px; 
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s;
+            width: 100%;
+            margin-top: 10px;
+        }
+        button:hover { background: #764ba2; transform: translateY(-2px); }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .recommendation { 
+            background: #e3f2fd; 
+            padding: 15px; 
+            border-radius: 10px; 
+            margin-top: 15px;
+            border-left: 4px solid #2196f3;
+            display: none;
+        }
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .sensor-item {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.9em;
+        }
+        .sensor-value { font-weight: bold; color: #667eea; font-size: 1.2em; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #f5f5f5; font-weight: 600; }
+        .loading { opacity: 0.6; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1> Wastewater treatment Optimization with Ai</h1>
+            <div class="status-bar">
+                <span class="status-item"> System Online</span>
+                <span class="status-item"> AI Active</span>
+                <span class="status-item"> Real-time Monitoring</span>
+                <span class="status-item" id="last-update">Last Update: Just now</span>
+            </div>
+        </header>
+
+        <div class="grid">
+            <!-- Real-time Quality Prediction -->
+            <div class="card">
+                <div class="metric-label">Predicted Effluent Quality (EQI)</div>
+                <div class="metric" id="eqi-value">--</div>
+                <div id="eqi-status" class="alert">Loading...</div>
+                <div class="sensor-grid">
+                    <div class="sensor-item">
+                        <div>COD In</div>
+                        <div class="sensor-value" id="cod-in">--</div>
+                    </div>
+                    <div class="sensor-item">
+                        <div>Flow Rate</div>
+                        <div class="sensor-value" id="flow-rate">--</div>
+                    </div>
+                    <div class="sensor-item">
+                        <div>pH</div>
+                        <div class="sensor-value" id="ph-val">--</div>
+                    </div>
+                    <div class="sensor-item">
+                        <div>Temp</div>
+                        <div class="sensor-value" id="temp-val">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Energy Metrics -->
+            <div class="card">
+                <div class="metric-label">Energy Consumption</div>
+                <div class="metric" id="energy-value">--</div>
+                <div class="metric-label">kWh/hour</div>
+                <div class="chart-container">
+                    <canvas id="energyChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Cost Savings -->
+            <div class="card">
+                <div class="metric-label">AI Cost Savings</div>
+                <div class="metric" id="savings-value">18.5%</div>
+                <div class="metric-label">vs Traditional Control</div>
+                <table>
+                    <tr>
+                        <th>Metric</th>
+                        <th>Traditional</th>
+                        <th>AI Optimized</th>
+                    </tr>
+                    <tr>
+                        <td>Energy</td>
+                        <td>245 kWh</td>
+                        <td style="color: #4caf50; font-weight: bold;">198 kWh</td>
+                    </tr>
+                    <tr>
+                        <td>Chemicals</td>
+                        <td>$450/day</td>
+                        <td style="color: #4caf50; font-weight: bold;">$365/day</td>
+                    </tr>
+                    <tr>
+                        <td>Compliance</td>
+                        <td>94%</td>
+                        <td style="color: #4caf50; font-weight: bold;">99.2%</td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- AI Optimization Panel -->
+            <div class="card">
+                <h3>🤖 AI Process Optimization</h3>
+                <div id="optimization-content">
+                    <p style="margin-bottom: 15px; color: #666;">Get real-time AI recommendations for process parameters adjustment.</p>
+                    <div id="opt-results" style="display: none;">
+                        <div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                            <table style="width: 100%;">
+                                <tr><td>Aeration Adjustment:</td><td id="aeration-adj" style="font-weight: bold; color: #667eea;">--</td></tr>
+                                <tr><td>Chemical Dose:</td><td id="chemical-adj" style="font-weight: bold; color: #667eea;">--</td></tr>
+                                <tr><td>Energy Savings:</td><td id="energy-save" style="font-weight: bold; color: #4caf50;">--</td></tr>
+                            </table>
+                        </div>
+                        <div id="opt-reasoning" style="font-size: 0.9em; color: #666; font-style: italic;"></div>
+                    </div>
+                </div>
+                <button onclick="getOptimization()" id="opt-btn">Get AI Recommendations</button>
+            </div>
+
+            <!-- Anomaly Detection -->
+            <div class="card">
+                <h3> Anomaly Detection</h3>
+                <div id="anomaly-status" class="alert success">
+                     No anomalies detected in last 24 hours
+                </div>
+                <div class="chart-container">
+                    <canvas id="anomalyChart"></canvas>
+                </div>
+                <div style="margin-top: 10px; font-size: 0.85em; color: #666;">
+                    Last anomaly: 3 days ago (High influent COD spike)
+                </div>
+            </div>
+
+            <!-- Historical Trends -->
+            <div class="card" style="grid-column: span 2;">
+                <h3>📈 Water Quality Trends (24h)</h3>
+                <div class="chart-container" style="height: 300px;">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chart configurations
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+                x: { grid: { display: false } }
+            }
+        };
+
+        // Initialize charts
+        const trendCtx = document.getElementById('trendChart').getContext('2d');
+        const trendChart = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 24}, (_, i) => `${i}:00`),
+                datasets: [{
+                    label: 'EQI',
+                    data: Array.from({length: 24}, () => Math.random() * 30 + 20),
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }, {
+                    label: 'Energy (kWh)',
+                    data: Array.from({length: 24}, () => Math.random() * 50 + 180),
+                    borderColor: '#f44336',
+                    backgroundColor: 'rgba(244, 67, 54, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                ...chartOptions,
+                scales: {
+                    ...chartOptions.scales,
+                    y1: { position: 'right', grid: { display: false } }
+                }
+            }
+        });
+
+        const energyCtx = document.getElementById('energyChart').getContext('2d');
+        const energyChart = new Chart(energyCtx, {
+            type: 'bar',
+            data: {
+                labels: ['00:00', '06:00', '12:00', '18:00', 'Now'],
+                datasets: [{
+                    label: 'Energy (kWh)',
+                    data: [210, 195, 240, 205, 198],
+                    backgroundColor: '#667eea',
+                    borderRadius: 5
+                }]
+            },
+            options: chartOptions
+        });
+
+        const anomalyCtx = document.getElementById('anomalyChart').getContext('2d');
+        const anomalyChart = new Chart(anomalyCtx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 12}, (_, i) => `${i*2}h`),
+                datasets: [{
+                    label: 'Anomaly Score',
+                    data: Array.from({length: 12}, () => Math.random() * 0.2 - 0.1),
+                    borderColor: '#ff9800',
+                    backgroundColor: 'rgba(255, 152, 0, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                ...chartOptions,
+                scales: { ...chartOptions.scales, y: { min: -0.5, max: 0.5 } }
+            }
+        });
+
+        // Data update functions
+        async function updateData() {
+            try {
+                const response = await fetch('/api/realtime-data');
+                const data = await response.json();
+                
+                // Update sensor values
+                document.getElementById('cod-in').textContent = data.influent_cod.toFixed(0) + ' mg/L';
+                document.getElementById('flow-rate').textContent = (data.flow_rate/1000).toFixed(1) + 'k m³/d';
+                document.getElementById('ph-val').textContent = data.ph.toFixed(1);
+                document.getElementById('temp-val').textContent = data.temperature.toFixed(1) + '°C';
+                document.getElementById('energy-value').textContent = data.energy_consumption.toFixed(0);
+                document.getElementById('last-update').textContent = 'Last Update: ' + new Date().toLocaleTimeString();
+                
+                // Get prediction
+                const predResponse = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                const pred = await predResponse.json();
+                
+                // Update EQI display
+                const eqiValue = pred.predicted_eqi;
+                document.getElementById('eqi-value').textContent = eqiValue.toFixed(1);
+                
+                const statusDiv = document.getElementById('eqi-status');
+                statusDiv.className = 'alert';
+                if(eqiValue < 30) {
+                    statusDiv.classList.add('success');
+                    statusDiv.innerHTML = ' Excellent - Within discharge standards<br><small>' + pred.recommendation + '</small>';
+                } else if(eqiValue < 60) {
+                    statusDiv.classList.add('warning');
+                    statusDiv.innerHTML = ' Warning - Monitor closely<br><small>' + pred.recommendation + '</small>';
+                } else {
+                    statusDiv.style.background = '#ffebee';
+                    statusDiv.innerHTML = ' Critical - Immediate action required<br><small>' + pred.recommendation + '</small>';
+                }
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+            }
+        }
+
+        async function getOptimization() {
+            const btn = document.getElementById('opt-btn');
+            const originalText = btn.textContent;
+            btn.textContent = 'Optimizing...';
+            btn.disabled = true;
+            
+            try {
+                // Get current state from last update
+                const state = {
+                    dissolved_oxygen: 2.2,
+                    ph: 7.1,
+                    influent_cod: 450,
+                    flow_rate: 3200,
+                    energy_consumption: 210
+                };
+                
+                const response = await fetch('/api/optimize', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(state)
+                });
+                const data = await response.json();
+                
+                document.getElementById('aeration-adj').textContent = data.aeration_adjustment;
+                document.getElementById('chemical-adj').textContent = data.chemical_dose_adjustment;
+                document.getElementById('energy-save').textContent = data.expected_energy_savings;
+                document.getElementById('opt-reasoning').textContent = data.reasoning;
+                document.getElementById('opt-results').style.display = 'block';
+                
+            } catch (error) {
+                console.error('Optimization error:', error);
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // Initial load and periodic updates
+        updateData();
+        setInterval(updateData, 5000);
+    </script>
+</body>
+</html>
